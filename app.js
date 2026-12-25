@@ -950,7 +950,9 @@ function applyRemote(cmd) {
   if (changed) { save(); syncButtons(); }
   updateRemoteBadge();
 }
-if (CFG.channel && window.DPTRemote && !qs.has('stil')) {
+function startRemote() {                 // called after the shaders are compiled (that can freeze the page for seconds)
+  if (!CFG.channel || !window.DPTRemote || qs.has('stil') || startRemote.done) return;
+  startRemote.done = true;
   new DPTRemote.Link({
     topic: DPTRemote.topicFor(CFG.channel),
     onState: applyRemote,
@@ -965,11 +967,19 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') keepAwake(); });
 
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function fullscreen(on) {
-  const d = document;
-  if (on && !d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {});
-  if (!on && d.fullscreenElement) d.exitFullscreen?.();
+  const d = document, el = d.documentElement;
+  try {
+    let r;
+    if (on && !isFull()) r = (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' });
+    if (!on && isFull()) r = (d.exitFullscreen || d.webkitExitFullscreen)?.call(d);
+    if (r && r.catch) r.catch(() => {});
+  } catch (e) { /* not allowed right now */ }
 }
+// The browser only allows fullscreen right after a click. The mic permission prompt throws the page out of
+// fullscreen, so whenever we are running but not fullscreen, show a hint and enter fullscreen on the next click.
+function updateFsHint() { document.body.classList.toggle('needfs', running && !isFull()); }
 
 async function start() {
   const err = $('#err'); err.style.display = 'none';
@@ -985,6 +995,8 @@ async function start() {
   running = true; last = 0;
   document.body.classList.add('running');
   keepAwake();
+  fullscreen(true);                       // still works if no permission prompt was shown
+  setTimeout(updateFsHint, 400);
   requestAnimationFrame(frame);
 }
 function stop() {
@@ -992,6 +1004,7 @@ function stop() {
   audio.stop();
   document.body.classList.remove('running');
   fullscreen(false);
+  updateFsHint();
 }
 
 $('#go').addEventListener('click', start);
@@ -999,7 +1012,7 @@ window.addEventListener('keydown', e => {
   if (!running) { if (e.key === 'Enter') start(); return; }
   const k = e.key.toLowerCase();
   if (k === 'escape') { if (!document.fullscreenElement) stop(); }
-  else if (k === 'f') fullscreen(!document.fullscreenElement);
+  else if (k === 'f') fullscreen(!isFull());
   else if (k === 'l') { settings.logo = settings.logo === '1' ? '0' : '1'; save(); syncButtons(); toast(settings.logo === '1' ? 'Logo açık' : 'Logo kapalı'); }
   else if (k === 'm') {                                                // local fallback when the remote is unreachable
     settings.style = settings.style === 'iced' ? 'renkli' : 'iced'; save();
@@ -1010,8 +1023,11 @@ window.addEventListener('keydown', e => {
   else if (k === 'arrowdown') { settings.sens = Math.max(0.4, +(settings.sens - 0.1).toFixed(2)); save(); toast(`Hassasiyet ${settings.sens.toFixed(1)}`); }
   else if (k === 'b' || k === ' ') { music.tap(performance.now() / 1000); }
 });
-document.addEventListener('fullscreenchange', () => { if (running && !document.fullscreenElement) toast('Tam ekran için F · menü için Esc'); });
-canvas.addEventListener('dblclick', () => fullscreen(!document.fullscreenElement));
+document.addEventListener('fullscreenchange', updateFsHint);
+document.addEventListener('webkitfullscreenchange', updateFsHint);
+canvas.addEventListener('click', () => { if (running && !isFull()) fullscreen(true); });
+document.getElementById('fsHint').addEventListener('click', () => fullscreen(true));
+canvas.addEventListener('dblclick', () => { if (isFull()) fullscreen(false); });
 let idleT = 0;
 window.addEventListener('mousemove', () => {
   document.body.classList.remove('idle'); clearTimeout(idleT);
@@ -1021,6 +1037,7 @@ window.addEventListener('mousemove', () => {
 try {
   initGL();
   resize();
+  setTimeout(startRemote, 300);
   window.addEventListener('resize', resize);
   // gentle preview behind the start menu
   running = true; S.auto = 1;
@@ -1036,4 +1053,5 @@ try {
 } catch (e) {
   console.error(e);
   const err = $('#err'); err.textContent = e.message; err.style.display = 'block';
+  startRemote();
 }

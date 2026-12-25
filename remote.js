@@ -35,7 +35,7 @@
       try { ws = new root.WebSocket(url, ['mqtt']); } catch (e) { this.bi++; return this.retry(); }
       ws.binaryType = 'arraybuffer';
       this.ws = ws; this.buf = new Uint8Array(0); this.ok = false;
-      const guard = setTimeout(() => { if (!this.ok) try { ws.close(); } catch (e) { /* */ } }, 8000);
+      const guard = setTimeout(() => { if (!this.ok) try { ws.close(); } catch (e) { /* */ } }, 15000);
       ws.onopen = () => {
         const id = 'dpt-' + Math.random().toString(36).slice(2, 12);
         ws.send(packet(0x10, [...str('MQTT'), 4, 0x02, 0, 60, ...str(id)]));    // CONNECT, clean session, keepalive 60 s
@@ -51,7 +51,7 @@
     }
     retry() {
       clearTimeout(this.rt);
-      this.rt = setTimeout(() => this.connect(), Math.min(15000, 1000 * (1 + this.fails++)));
+      this.rt = setTimeout(() => this.connect(), Math.min(5000, 700 * (1 + this.fails++)));
     }
     feed(chunk) {
       const b = new Uint8Array(this.buf.length + chunk.length);
