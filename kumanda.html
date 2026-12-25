@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kumanda · Dantatsu Party Tunnel</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --yel: #f2cd14; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: #050506; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 26px 18px 40px; }
+  header { text-align: center; margin-bottom: 20px; }
+  header img { width: 54%; filter: drop-shadow(0 0 14px rgba(242,205,20,.3)); }
+  header h1 { margin: 2px 0 0; font-size: 13px; letter-spacing: .34em; color: rgba(255,255,255,.5); font-weight: 600; }
+
+  .look { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 30vh; min-height: 150px;
+    margin: 0 0 14px; border-radius: 22px; border: 3px solid rgba(255,255,255,.08); color: #fff; cursor: pointer;
+    overflow: hidden; transition: transform .1s, border-color .2s, box-shadow .2s; }
+  .look:active { transform: scale(.98); }
+  .look b { position: relative; font-size: 96px; line-height: 1; font-weight: 900; text-shadow: 0 4px 30px rgba(0,0,0,.55); }
+  .look.on { border-color: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.14), 0 12px 50px rgba(0,0,0,.6); }
+  .look.on::before { content: ""; position: absolute; top: 14px; right: 14px; width: 14px; height: 14px; border-radius: 50%;
+    background: #ff2b55; box-shadow: 0 0 12px #ff2b55; z-index: 1; }
+  .l1 { background: linear-gradient(120deg, #f2cd14, #ff4d00 22%, #e94b8f 42%, #6b2fd0 60%, #1f5bff 76%, #00c3ff 88%, #55ff1a); }
+  .l2 { background:
+      radial-gradient(circle at 16% 26%, rgba(255,255,255,.95) 0 1px, transparent 2.5px),
+      radial-gradient(circle at 74% 18%, rgba(255,255,255,.95) 0 1.5px, transparent 3px),
+      radial-gradient(circle at 88% 74%, rgba(200,225,255,.9) 0 1px, transparent 2.5px),
+      radial-gradient(circle at 38% 84%, rgba(255,255,255,.85) 0 1px, transparent 2.5px),
+      radial-gradient(ellipse 9% 12% at 24% 40%, #000 0 60%, transparent 62%),
+      radial-gradient(ellipse 8% 10% at 64% 66%, #000 0 60%, transparent 62%),
+      radial-gradient(ellipse 7% 9% at 82% 36%, #000 0 60%, transparent 62%),
+      radial-gradient(ellipse 6% 8% at 44% 20%, #000 0 60%, transparent 62%),
+      radial-gradient(ellipse 7% 9% at 12% 78%, #000 0 60%, transparent 62%),
+      linear-gradient(135deg, #0c0c0e, #22242a 40%, #0b0b0d 52%, #30333b 74%, #0a0a0c); }
+  .l2 b { background: linear-gradient(180deg, #fff, #9fb6d8 55%, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 0; padding: 14px 16px;
+    border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+  .row span { font-size: 15px; color: rgba(255,255,255,.75); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: transparent;
+    color: #fff; font-size: 15px; cursor: pointer; }
+  .seg button.on { background: var(--yel); color: #111; border-color: var(--yel); font-weight: 700; }
+
+  #status { margin-top: 18px; min-height: 22px; text-align: center; font-size: 14px; color: rgba(255,255,255,.55); }
+  #status.ok { color: #7dffa8; }
+  #status.err { color: #ff8fb8; }
+  footer { margin-top: 24px; text-align: center; font-size: 13px; }
+  footer a { color: rgba(255,255,255,.4); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="dantatsu">
+    <h1>KUMANDA</h1>
+  </header>
+
+  <button class="look l1" data-stil="renkli" aria-label="1"><b>1</b></button>
+  <button class="look l2" data-stil="iced" aria-label="2"><b>2</b></button>
+
+  <div class="row">
+    <span>Logo</span>
+    <div class="seg">
+      <button data-logo="1">Açık</button>
+      <button data-logo="0">Kapalı</button>
+    </div>
+  </div>
+
+  <div id="status">Bağlanıyor…</div>
+  <footer><a href="./">Bu cihazı ekran olarak kullan →</a></footer>
+</main>
+
+<script src="config.js"></script>
+<script src="remote.js"></script>
+<script>
+'use strict';
+const CFG = window.DPT_CONFIG || {};
+const topic = DPTRemote.topicFor(CFG.channel);
+const label = { renkli: '1', iced: '2' };
+const state = { stil: CFG.defaultStyle || 'renkli', logo: '1' };
+const status = document.getElementById('status');
+const say = (msg, cls) => { status.textContent = msg; status.className = cls || ''; };
+let pending = null, live = 0;
+
+function paint() {
+  document.querySelectorAll('.look').forEach(b => b.classList.toggle('on', b.dataset.stil === state.stil));
+  document.querySelectorAll('[data-logo]').forEach(b => b.classList.toggle('on', b.dataset.logo === state.logo));
+}
+
+// one link per broker: the choice is published (retained) on all of them, so every screen gets it
+const links = DPTRemote.BROKERS.map(url => new DPTRemote.Link({
+  topic, brokers: [url],
+  onStatus: () => {
+    live = links.filter(l => l && l.ok).length;
+    if (!pending) say(live ? 'Bağlı ✓' : 'Bağlantı yok, yeniden deneniyor…', live ? 'ok' : 'err');
+  },
+  onState: c => {
+    if (label[c.stil]) state.stil = c.stil;
+    if (c.logo === '0' || c.logo === '1') state.logo = c.logo;
+    paint();
+    if (pending && c.t === pending) {                    // our own message came back from the broker
+      pending = null;
+      say(`✓ Bütün ekranlar → ${label[state.stil]}${state.logo === '0' ? ' · logo kapalı' : ''}`, 'ok');
+    }
+  },
+}));
+
+function send(change) {
+  Object.assign(state, change);
+  paint();
+  const msg = { stil: state.stil, logo: state.logo, t: Date.now() };
+  const sent = links.map(l => l.publish(msg)).filter(Boolean).length;
+  if (!sent) { say('Gönderilemedi: internet bağlantısını kontrol et', 'err'); return; }
+  pending = msg.t;
+  say('Gönderiliyor…');
+  setTimeout(() => { if (pending === msg.t) { pending = null; say('Gönderildi, onay gelmedi. Bir daha bas.', 'err'); } }, 5000);
+}
+
+document.querySelectorAll('.look').forEach(b => b.addEventListener('click', () => send({ stil: b.dataset.stil })));
+document.querySelectorAll('[data-logo]').forEach(b => b.addEventListener('click', () => send({ logo: b.dataset.logo })));
+paint();
+</script>
+</body>
+</html>

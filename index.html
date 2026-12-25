@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dantatsu Party Tunnel</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --yel: #f2cd14; --pnk: #e94b8f; --pur: #6b2fd0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  body.running.idle, body.running.idle * { cursor: none !important; }
+
+  #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(20,10,30,.55), rgba(0,0,0,.92)); z-index: 10; }
+  body.running #start { display: none; }
+  .panel { width: min(560px, 92vw); padding: 36px 36px 30px; border-radius: 22px;
+    background: rgba(12,12,16,.82); border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(242,205,20,.06) inset; backdrop-filter: blur(10px); }
+  .panel img { width: 62%; display: block; margin: 0 auto 6px; filter: drop-shadow(0 0 18px rgba(242,205,20,.35)); }
+  .panel h1 { margin: 0 0 26px; text-align: center; font-size: 13px; letter-spacing: .32em; font-weight: 600; color: rgba(255,255,255,.55); }
+  .row { margin: 0 0 16px; }
+  .row label.t { display: block; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 8px; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; padding: 11px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.04); color: #fff; font-size: 14px; cursor: pointer; transition: all .15s; }
+  .seg button:hover { background: rgba(255,255,255,.09); }
+  .seg button.on { border-color: var(--yel); background: rgba(242,205,20,.14); color: var(--yel); font-weight: 600; }
+  .seg button small { display: block; font-size: 11px; opacity: .6; font-weight: 400; margin-top: 2px; }
+  #go { width: 100%; margin-top: 10px; padding: 17px; border: 0; border-radius: 14px; cursor: pointer;
+    font-size: 18px; font-weight: 800; letter-spacing: .2em; color: #111;
+    background: linear-gradient(90deg, var(--yel), #ffb000 45%, var(--pnk)); box-shadow: 0 10px 30px rgba(233,75,143,.25); }
+  #go:hover { filter: brightness(1.08); }
+  .hint { margin-top: 16px; font-size: 12px; line-height: 1.6; color: rgba(255,255,255,.42); text-align: center; }
+  .hint kbd { font: inherit; padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,.18); color: rgba(255,255,255,.7); }
+  #remote { margin-top: 12px; text-align: center; font-size: 12px; letter-spacing: .04em; color: rgba(255,255,255,.55); min-height: 1em; }
+  #err { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(233,75,143,.15);
+    color: #ffb3d1; font-size: 13px; text-align: center; }
+
+  #hud { position: fixed; left: 14px; top: 12px; z-index: 5; font: 12px/1.5 ui-monospace, Menlo, monospace;
+    background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 8px; display: none; white-space: pre; pointer-events: none; }
+  body.hud #hud { display: block; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 6; padding: 9px 16px;
+    border-radius: 999px; background: rgba(0,0,0,.65); font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="start">
+  <div class="panel">
+    <img src="logo.png" alt="dantatsu">
+    <h1>PARTY TUNNEL</h1>
+
+    <div class="row">
+      <label class="t">Müzik nereden?</label>
+      <div class="seg" data-key="source">
+        <button data-v="mic">Mikrofon<small>ortamdaki müzik</small></button>
+        <button data-v="system">Bu bilgisayar<small>sekme / sistem sesi</small></button>
+        <button data-v="auto">Otomatik<small>128 BPM, ses yok</small></button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="t">Logo</label>
+      <div class="seg" data-key="logo">
+        <button data-v="1">Açık</button>
+        <button data-v="0">Kapalı</button>
+      </div>
+    </div>
+
+    <button id="go">BAŞLAT</button>
+    <div id="remote"></div>
+    <div id="err"></div>
+    <div class="hint">
+      <kbd>F</kbd> tam ekran · <kbd>L</kbd> logo · <kbd>M</kbd> 1 ⇄ 2 (bu ekran) · <kbd>↑</kbd><kbd>↓</kbd> hassasiyet ·
+      <kbd>B</kbd> ritme tap · <kbd>H</kbd> bilgi · <kbd>Esc</kbd> menü<br>Bütün ekranları birden değiştirmek için <a href="kumanda.html" style="color:var(--yel)">Kumanda</a>
+    </div>
+  </div>
+</div>
+
+<div id="hud"></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="remote.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
