@@ -233,14 +233,15 @@ vec3 wallShade(vec3 p, vec3 rd, float dist, float fp) {
     float cellZ = mod(floor((z + 2.0) / 4.0), 64.0);
     vec2 sp = vec2(abs(u), mod(z + 2.0, 4.0) - 2.0);
     float seed = hash31(vec3(side + 0.5, cellZ + 0.25, 3.7)) * 100.0;
-    float d = sigil(sp * vec2(1.0, 1.05), seed);
-    float stroke = smoothstep(max(0.012, fp * 1.2), 0.0, d);
-    float halo = exp(-max(d, 0.0) * 16.0);
+    float has = step(0.66, hash31(vec3(side + 2.5, cellZ + 7.25, 1.9)));      // only ~1 in 3 panels carries a sigil
+    float d = sigil(sp * vec2(1.35, 1.4), seed) / 1.35 + (1.0 - has) * 9.0;  // smaller glyphs
+    float stroke = smoothstep(max(0.010, fp * 1.2), 0.0, d);
+    float halo = exp(-max(d, 0.0) * 18.0);
     float sh = 0.5 + 0.5 * sin(sp.y * 5.0 - sp.x * 7.0 + uTime * 1.7 + seed);
     vec3 chrome = mix(vec3(0.35, 0.45, 0.65), vec3(1.05, 1.05, 1.1), sh * sh);
     float lit = step(uThr, hash31(vec3(cellZ + 0.37, side + 0.31, uBeatIdx + 0.73)));
     float inten = (0.75 + 0.5 * uEnergy + 1.8 * lit * exp(-ph * 3.0)) / sqrt(aaw);
-    em = em * (1.0 - stroke * 0.9) + (chrome * stroke * 1.1 + ICE * halo * 0.16) * inten;
+    em = em * (1.0 - stroke * 0.9) + (chrome * stroke * 0.95 + ICE * halo * 0.10) * inten;
     vec2 gc = floor(vec2(u, z) / 0.25);
     gc.y = mod(gc.y, 1024.0);
     float gh = hash31(vec3(gc, side + 7.0));
@@ -462,7 +463,7 @@ void main() {
     float stroke = smoothstep(1.5 / sc, 0.0, d);
     float sh = 0.5 + 0.5 * sin(e.y * 3.0 - e.x * 4.0 + uTime * 1.3);
     vec3 chrome = mix(vec3(0.30, 0.40, 0.62), vec3(1.2), sh * sh);
-    float a = (0.28 + 0.45 * uPulse) * smoothstep(3.2, 1.0, length(e)) * (1.0 - min(aG * 2.2, 1.0));
+    float a = (0.16 + 0.30 * uPulse) * smoothstep(3.2, 1.0, length(e)) * (1.0 - min(aG * 2.2, 1.0));
     col = col * (1.0 - 0.6 * stroke * a) + (chrome * stroke * 1.3 + ICE * exp(-max(d, 0.0) * 10.0) * 0.18) * a;
   }
 
